@@ -292,3 +292,22 @@ Con la API construida en Docker también puede ejecutarse `docker compose exec a
 El comando carga 3 salas, 3 estudiantes, 5 reservas y 2 incidencias, con relaciones y horarios coherentes. Solo escribe si las cuatro tablas están vacías. Si alguna tiene registros, omite toda la carga y lo informa, sin borrar ni completar tablas parcialmente. Ejecutarlo otra vez no duplica datos. Toda la carga ocurre en una transacción; un error revierte todos los registros de esa ejecución.
 
 Las pruebas HTTP de `pruebas.http` esperan una base vacía, por lo que no deben ejecutarse sobre la base de demostración después de sembrarla. `python tests_manual/verificar_postgres.py` prepara su propia base temporal aislada.
+
+### Contraseñas: primer avance de autenticación
+
+`infrastructure/security/passwords.py` contiene `Argon2PasswordHasher`, que genera
+hashes Argon2id y verifica contraseñas. La librería administra una sal aleatoria
+por cada hash. Una contraseña incorrecta o un hash inválido devuelve `False`.
+El hash se verifica; no se descifra para recuperar la contraseña original.
+
+Este componente es la base para los futuros servicios de registro e inicio de
+sesión. Aún no incorpora usuarios, endpoints de autenticación ni protección de
+las rutas. La política de longitud mínima se aplicará en los DTO de registro y
+restablecimiento al implementar esos flujos.
+
+Después de actualizar las dependencias con `python -m pip install -r requirements.txt`,
+las pruebas del componente se ejecutan desde la raíz del proyecto:
+
+```bash
+python -m unittest tests.unit.test_passwords -v
+```
