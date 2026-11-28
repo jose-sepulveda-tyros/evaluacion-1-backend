@@ -311,3 +311,38 @@ las pruebas del componente se ejecutan desde la raíz del proyecto:
 ```bash
 python -m unittest tests.unit.test_passwords -v
 ```
+
+### JWT de acceso: segundo avance de autenticación
+
+`infrastructure/security/access_tokens.py` contiene `AccessTokenManager`, que
+emite tokens firmados con HS256 y una vigencia de 15 minutos. Cada token incluye
+el ID de la cuenta (`sub`), emisión (`iat`), vencimiento (`exp`), emisor (`iss`),
+audiencia (`aud`), propósito `access` e identificador único (`jti`). No incluye
+contraseñas ni datos del perfil. Un JWT firmado puede leerse: no debe contener
+secretos.
+
+La validación usa exclusivamente HS256 y comprueba firma, vencimiento, emisión,
+emisor y audiencia. Los claims son obligatorios y se validan con un modelo
+Pydantic estricto. Tokens alterados, sin firma, vencidos, de otro propósito o
+con identificadores inválidos producen `InvalidAccessTokenError` con un mensaje
+genérico. La vigencia aceptada no puede superar los 15 minutos.
+
+El constructor exige una clave privada del entorno, aleatoria y de al menos
+32 bytes; no hay clave predeterminada. La misma clave debe mantenerse entre
+reinicios y réplicas. Nunca debe guardarse en Git. Emisor y audiencia pueden
+configurarse en el constructor para identificar el despliegue.
+
+Este avance prepara la emisión y validación de tokens. Su conexión con login,
+Bearer, usuarios activos, permisos y revocación de sesiones queda para los
+siguientes bloques. La validación criptográfica por sí sola no autoriza una
+operación ni comprueba la existencia de una cuenta en PostgreSQL. Los endpoints
+actuales todavía no exigen autenticación.
+
+Después de instalar las dependencias actualizadas:
+
+```bash
+python -m unittest tests.unit.test_access_tokens -v
+python -m unittest discover -s tests -v
+```
+
+Referencia de implementación: [API oficial de PyJWT](https://pyjwt.readthedocs.io/en/stable/api.html).
