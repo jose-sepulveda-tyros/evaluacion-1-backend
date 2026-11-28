@@ -74,7 +74,8 @@ class CuentaRepository:
             self.session.rollback()
             raise
 
-    def consumir_intento(self, correo: str, client_ip: str, now: int) -> None:
+    def consumir_intento(self, correo: str, client_ip: str, now: int, *,
+                        scope: str = "login", account_limit: int = 5, ip_limit: int = 30) -> None:
         """5 intentos por correo+IP/15 min y 30 por IP/min, incluso si son exitosos.
 
         Solo se guardan claves SHA-256 de agrupación, nunca la contraseña ni el
@@ -83,7 +84,8 @@ class CuentaRepository:
         try:
             self._bloquear(3)
             self.session.execute(delete(IntentoLoginModel).where(IntentoLoginModel.inicio < now - 900))
-            policies = ((f"cuenta:{client_ip}:{correo}", 5, 900), (f"ip:{client_ip}", 30, 60))
+            policies = ((f"{scope}:cuenta:{client_ip}:{correo}", account_limit, 900),
+                        (f"{scope}:ip:{client_ip}", ip_limit, 60))
             counters = []
             retry_after = 0
             for scope, limit, window in policies:

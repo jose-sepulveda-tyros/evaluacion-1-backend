@@ -24,12 +24,14 @@ admin = psycopg2.connect(host=url.host,port=url.port,user=url.username,password=
 admin.autocommit=True
 name='reservas_'+uuid.uuid4().hex[:12]+'_test'
 with admin.cursor() as cursor:cursor.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
-env=dict(os.environ,DB_NAME=name,JWT_SECRET_KEY=secrets.token_urlsafe(48))
+env=dict(os.environ,DB_NAME=name,JWT_SECRET_KEY=secrets.token_urlsafe(48),
+         APP_ENV='development',AUTH_COOKIE_SECURE='false',SMTP_HOST='localhost')
 engine=create_engine(url.set(database=name))
 server=None
 with socket.socket() as sock:
  sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 base=f'http://127.0.0.1:{port}'
+env['AUTH_TRUSTED_ORIGINS']=base
 def run(*args):
  p=subprocess.run([sys.executable,*args],env=env,capture_output=True,text=True)
  if p.returncode:raise RuntimeError(p.stdout+p.stderr)
@@ -61,7 +63,7 @@ try:
  run('-m','alembic','downgrade','base')
  run('-m','alembic','upgrade','head')
  with engine.connect() as conn:
-  assert MigrationContext.configure(conn).get_current_revision()=='0002'
+  assert MigrationContext.configure(conn).get_current_revision()=='0003'
   assert compare_metadata(MigrationContext.configure(conn),Base.metadata)==[]
  print('OK PostgreSQL: upgrade / downgrade / upgrade; esquema coincide con ORM')
  admin_password=secrets.token_urlsafe(24)

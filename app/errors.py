@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI, Request
 from domain.errors import ConflictoPersistenciaError
+from domain.sesion import RecuperacionInvalidaError
 from domain.cuenta import (
     CredencialesInvalidasError, PermisoDenegadoError,
     RegistroEnConflictoError, IntentosExcedidosError,
@@ -35,6 +36,10 @@ def registrar_manejadores(app: FastAPI) -> None:
     async def credenciales_invalidas(request: Request, exc: CredencialesInvalidasError):
         return auth_error(401, "INVALID_CREDENTIALS", "Credenciales inválidas",
                           {"WWW-Authenticate": "Bearer"})
+
+    @app.exception_handler(RecuperacionInvalidaError)
+    async def recuperacion_invalida(request: Request, exc: RecuperacionInvalidaError):
+        return auth_error(400, "INVALID_RESET_TOKEN", "Permiso de recuperación inválido o vencido")
 
     @app.exception_handler(PermisoDenegadoError)
     async def permiso_denegado(request: Request, exc: PermisoDenegadoError):

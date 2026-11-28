@@ -7,13 +7,16 @@ from presentation.routers.incidencias import router as incidencias_router
 from presentation.routers.reservas import router as reservas_router
 from presentation.routers.salas import router as salas_router
 from presentation.routers.auth import router as auth_router
-from presentation.auth_dependencies import get_token_manager
+from presentation.auth_dependencies import get_token_manager, get_mailer
+from infrastructure.security.auth_settings import load_auth_settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Fallar al arrancar si falta la clave; nunca funcionar con una clave común.
     get_token_manager()
+    load_auth_settings()
+    get_mailer()
     yield
 
 app = FastAPI(

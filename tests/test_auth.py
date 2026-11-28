@@ -34,7 +34,9 @@ class AuthFlowTests(unittest.TestCase):
         )
         event.listen(self.engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
         Base.metadata.create_all(self.engine)
-        self.env = patch.dict(os.environ, {"JWT_SECRET_KEY": TEST_SECRET})
+        self.env = patch.dict(os.environ, {"JWT_SECRET_KEY": TEST_SECRET,
+            "APP_ENV": "development", "AUTH_COOKIE_SECURE": "false",
+            "AUTH_TRUSTED_ORIGINS": "http://testserver", "SMTP_HOST": "localhost"})
         self.env.start()
 
         def session_override():

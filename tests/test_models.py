@@ -69,7 +69,7 @@ class ModelosTests(unittest.TestCase):
 
     def test_claves_foraneas_apuntan_a_las_entidades_correctas(self):
         inspector = inspect(self.engine)
-        self.assertEqual(set(inspector.get_table_names()), {"salas", "estudiantes", "reservas", "incidencias", "cuentas", "intentos_login"})
+        self.assertEqual(set(inspector.get_table_names()), {"salas", "estudiantes", "reservas", "incidencias", "cuentas", "intentos_login", "sesiones_refresh", "recuperaciones"})
         self.assertEqual(inspector.get_foreign_keys("cuentas")[0]["referred_table"], "estudiantes")
         self.assertEqual({(tuple(f["constrained_columns"]), f["referred_table"]) for f in inspector.get_foreign_keys("reservas")}, {(("sala_id",), "salas"), (("estudiante_id",), "estudiantes")})
         self.assertEqual(inspector.get_foreign_keys("incidencias")[0]["referred_table"], "salas")

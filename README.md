@@ -86,7 +86,7 @@ Consulta el [diagrama de clases y relaciones del dominio](docs/modelo-dominio.md
 
 ### P6. Fuera de alcance
 
-No incluye frontend ni aplicación móvil. Este avance incorpora autenticación JWT y permisos, además de PostgreSQL. Refresh, logout, recuperación de contraseña y despliegue institucional están pendientes del siguiente bloque.
+No incluye frontend ni aplicación móvil. Incluye autenticación JWT, permisos, refresh rotativo, logout y recuperación por correo, además de PostgreSQL. El despliegue institucional, CI/CD y la cobertura global de la entrega final siguen pendientes.
 
 ### P7. Criterios de aceptación
 
@@ -118,7 +118,7 @@ infrastructure/
   mappers/                  # Conversiones entre entidades y modelos ORM.
   repositories/             # CRUD SQL, commit y rollback.
   seeders/                  # Datos iniciales; carga completa solo sobre base vacía.
-migrations/                 # Alembic: negocio 0001 y cuentas/intentos 0002.
+migrations/                 # Alembic: negocio 0001, cuentas 0002 y sesiones/recuperación 0003.
 tests/                      # Pruebas de configuración, modelos y migración.
 tests_manual/               # Colección de 70 solicitudes y verificación PostgreSQL/HTTP.
 docs/                       # Diagramas de clases y datos.
@@ -141,7 +141,7 @@ python -m alembic upgrade head
 python -m alembic current
 ```
 
-La migración `0001` crea las cuatro tablas de negocio y `0002` agrega cuentas e intentos de login sin borrar datos previos. Ninguna carga datos. Las tablas no se crean al iniciar FastAPI; se preparan con Alembic (la imagen aplica las migraciones antes de arrancar). El [diagrama de datos](docs/modelo-datos.md) describe las entidades del negocio y la [guía de autenticación](docs/autenticacion.md) explica las nuevas tablas.
+La migración `0001` crea las cuatro tablas de negocio, `0002` agrega cuentas e intentos de login y `0003` incorpora refresh y recuperación, sin borrar datos previos. Ninguna carga datos. Las tablas no se crean al iniciar FastAPI; se preparan con Alembic (la imagen aplica las migraciones antes de arrancar). El [diagrama de datos](docs/modelo-datos.md) describe las entidades del negocio y la [guía de autenticación](docs/autenticacion.md) explica las nuevas tablas.
 
 Para comprobar el código sin conectarse a PostgreSQL:
 
@@ -303,7 +303,7 @@ El hash se verifica; no se descifra para recuperar la contraseña original.
 
 Este componente ya se utiliza en registro, login y alta administrativa. Los DTO
 de registro y alta administrativa exigen entre 12 y 1024 caracteres; la futura
-recuperación reutilizará esta política.
+recuperación reutiliza esta política.
 
 Después de actualizar las dependencias con `python -m pip install -r requirements.txt`,
 las pruebas del componente se ejecutan desde la raíz del proyecto:
@@ -335,8 +335,9 @@ configurarse en el constructor para identificar el despliegue.
 Los tokens ya se entregan en login y se exigen mediante Bearer en las rutas de
 negocio. Además de la firma se consulta la cuenta y su perfil vigentes en
 PostgreSQL y se compara `ver` con la versión actual de credenciales. Los servicios
-aplican permisos de administrador y propiedad de las reservas. Refresh, logout
-y recuperación siguen pendientes; consultar la [guía de autenticación](docs/autenticacion.md).
+aplican permisos de administrador y propiedad de las reservas. El login entrega
+refresh mediante cookie HttpOnly; existen rotación, logout y recuperación por
+SMTP de uso único. Consultar la [guía de sesiones y recuperación](docs/sesiones-recuperacion.md).
 
 Después de instalar las dependencias actualizadas:
 

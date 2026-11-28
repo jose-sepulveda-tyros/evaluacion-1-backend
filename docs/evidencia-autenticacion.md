@@ -1,5 +1,8 @@
 # Evidencia del bloque de registro, login y permisos
 
+Registro histórico del bloque integrado en `8ec21c0`. La evidencia posterior
+de refresh, logout y recuperación está en [evidencia-sesiones.md](evidencia-sesiones.md).
+
 Fecha: 28/11/2026. Rama: `3-api-logica`. Cambios preparados sobre `d8b4cd5`;
 al registrar el commit se debe asociar esta evidencia a su SHA. No se realizó
 commit, push, merge ni despliegue institucional durante estas verificaciones.
@@ -37,7 +40,7 @@ proyecto. La imagen local de revisión permanece disponible para inspección.
 La suite local HTTP usa SQLite aislado y no se presenta como una suite de
 integración PostgreSQL. La comprobación PostgreSQL indicada sí usa conexiones
 y servidor HTTP reales. No se ha medido cobertura global del 85 %, ni probado
-refresh, logout o recuperación, que todavía no están implementados. La imagen
+refresh, logout o recuperación, que no estaban implementados en ese bloque. La imagen
 se construyó y verificó localmente; no se publicó en GHCR ni se desplegó en Kubero.
 
 Los pasos de configuración y reproducción están en [autenticacion.md](autenticacion.md).

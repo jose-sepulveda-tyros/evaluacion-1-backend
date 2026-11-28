@@ -12,6 +12,9 @@ from domain.cuenta import Cuenta, CredencialesInvalidasError
 from infrastructure.repositories.cuenta_repository import CuentaRepository
 from infrastructure.security.access_tokens import AccessTokenManager
 from infrastructure.security.passwords import Argon2PasswordHasher, dummy_password_hash
+from infrastructure.security.reset_tokens import ResetTokenManager
+from infrastructure.repositories.sesion_repository import SesionRepository
+from infrastructure.notifications.smtp_mailer import SMTPMailer, load_smtp_settings
 from presentation.dependencies import SessionDep, get_reserva_service
 
 bearer = HTTPBearer(auto_error=False, scheme_name="BearerAuth")
@@ -27,7 +30,14 @@ def get_token_manager() -> AccessTokenManager:
 
 def get_auth_service(session: SessionDep) -> AuthService:
     return AuthService(CuentaRepository(session), Argon2PasswordHasher(),
-                       get_token_manager(), dummy_password_hash())
+                       get_token_manager(), dummy_password_hash(), SesionRepository(session),
+                       ResetTokenManager(os.environ.get("JWT_SECRET_KEY", ""),
+                           issuer=os.environ.get("JWT_ISSUER", "reservas-api"),
+                           audience=os.environ.get("JWT_AUDIENCE", "reservas-api")))
+
+
+def get_mailer() -> SMTPMailer:
+    return SMTPMailer(load_smtp_settings())
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]

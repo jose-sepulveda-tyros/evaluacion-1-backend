@@ -3,7 +3,7 @@
 Este bloque conecta los componentes Argon2id y JWT con una cuenta persistente,
 los endpoints HTTP y las reglas de acceso. El soporte mínimo de datos de cuentas
 se agregó para permitir ejecutar el flujo completo; Benjamín puede ampliar ese
-contrato al incorporar sesiones y recuperación. No reemplaza las cuatro
+contrato de cuentas, sesiones y recuperación. No reemplaza las cuatro
 entidades del negocio ni sus datos.
 
 ## Preparación local
@@ -20,13 +20,18 @@ entidades del negocio ni sus datos.
    32 bytes y estable entre reinicios y réplicas. `JWT_ISSUER` y `JWT_AUDIENCE`
    valen `reservas-api` salvo que se configure otra identidad de despliegue.
 
-3. Aplicar `python -m alembic upgrade head`. La nueva revisión es `0002 (head)`.
-   Agrega `cuentas` e `intentos_login` sin borrar salas, perfiles, reservas o
+3. Aplicar `python -m alembic upgrade head`. La revisión vigente es `0003 (head)`.
+   Agrega `cuentas`, `intentos_login`, `sesiones_refresh` y `recuperaciones` sin borrar salas, perfiles, reservas o
    incidencias existentes. Una cuenta de estudiante exige un perfil asociado;
    un administrador puede no tener perfil académico. El ID de la cuenta
    persistida siempre existe.
 4. Iniciar `uvicorn app.main:app --reload`. La aplicación rechaza el arranque
-   si no tiene una clave JWT válida.
+   si no tiene una clave JWT válida o la configuración de cookies/correo es inválida.
+
+También configurar las variables de cookies y SMTP descritas en
+[sesiones y recuperación](sesiones-recuperacion.md). La plantilla `.env.example`
+usa desarrollo local explícito; el despliegue institucional debe usar HTTPS,
+cookies Secure y SMTP con TLS.
 
 Con Docker se ejecuta `docker compose up -d --build`; la imagen aplica las
 migraciones al iniciar. No usar `down -v`: eliminaría el volumen de datos.
@@ -73,7 +78,8 @@ un administrador predeterminado ni una contraseña compartida en el repositorio.
    devuelve 409. Vincular perfiles antiguos requiere un proceso administrativo
    verificado; no se ha implementado una vinculación pública automática.
 2. Usar `POST /auth/login` con `correo` y `password`. La respuesta contiene
-   `access_token`, `token_type: bearer` y `expires_in: 900`.
+   `access_token`, `token_type: bearer`, `expires_in: 900` y `csrf_token`.
+   El refresh se guarda automáticamente en una cookie HttpOnly y no aparece en el JSON.
 3. Copiar solo `access_token` en el botón **Authorize**, esquema **BearerAuth**.
    Swagger añade `Authorization: Bearer <token>` a las solicitudes.
 4. Ejecutar `GET /auth/me`: muestra la identidad autenticada, sin contraseña,
@@ -81,9 +87,11 @@ un administrador predeterminado ni una contraseña compartida en el repositorio.
 5. Para reservar, usar el `estudiante_id` de esa cuenta. Una cuenta de estudiante
    no puede enviar el ID de otro perfil ni acceder a sus reservas por URL.
 
-Los tokens no se guardan en cookies ni en almacenamiento del navegador por este
-backend. El consumidor debe protegerlos y usar HTTPS en el despliegue. No se
-configura un CORS abierto. El login devuelve `Cache-Control: no-store`.
+El access JWT se devuelve en JSON; el refresh opaco se guarda en una cookie
+HttpOnly con SameSite Strict y Secure en producción. El consumidor debe proteger
+el access y usar HTTPS en el despliegue. No se permite CORS entre orígenes; solo
+se aceptan los orígenes configurados para las operaciones de autenticación.
+El login devuelve `Cache-Control: no-store`.
 
 ## Permisos
 
@@ -112,8 +120,7 @@ reglas, para evitar una reasignación entre ambas comprobaciones.
 - JWT HS256 con algoritmo permitido fijo, firma, `sub`, `iat`, `exp`, `iss`,
   `aud`, `purpose`, `jti` y `ver` obligatorios. Vigencia máxima: 15 minutos.
 - `ver` debe coincidir con `credential_version` vigente en la cuenta. Esto
-  prepara la invalidación del acceso tras cambios de credenciales; el endpoint
-  de recuperación todavía no existe. Las cuentas o perfiles inactivos y cuentas
+  invalida el acceso al completar la recuperación de contraseña. Las cuentas o perfiles inactivos y cuentas
   eliminadas son rechazados aunque la firma del token siga siendo válida.
 - Login con el mismo 401 genérico para cuenta desconocida, contraseña incorrecta
   o cuenta inactiva. Se verifica un hash ficticio con el mismo algoritmo cuando
@@ -150,11 +157,10 @@ Para ejecutar la colección histórica de negocio por separado, configurar
 cubre las 15 operaciones de negocio; `/auth/*` se comprueba en la suite específica
 y en la verificación PostgreSQL. Nunca guardar ese token en archivos versionados.
 
-Pendiente para el próximo bloque: refresh rotativo persistente, logout,
-recuperación con token de uso único e invalidación de todas las sesiones.
-También siguen pendientes la cobertura global del 85 %, los escenarios E2E
-finales de recuperación, CI/CD y despliegue institucional. Este bloque no afirma
-que esos requisitos de la entrega final estén resueltos.
+Refresh rotativo, logout y recuperación de uso único ya están implementados.
+Los tres escenarios E2E con PostgreSQL y SMTP reales se ejecutan mediante
+`python tests_manual/verificar_sesiones.py`; consultar [sesiones y recuperación](sesiones-recuperacion.md).
+Siguen pendientes la cobertura global del 85 %, CI/CD y despliegue institucional.
 
 Referencias: [seguridad JWT de FastAPI](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/),
 [API de PyJWT](https://pyjwt.readthedocs.io/en/stable/api.html) y

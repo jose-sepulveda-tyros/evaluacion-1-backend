@@ -50,3 +50,17 @@ class TokenRespuesta(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int = Field(gt=0)
+    csrf_token: str
+
+
+class RecuperacionSolicitar(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    correo: EmailStr = Field(max_length=254)
+
+
+class RecuperacionConfirmar(PasswordPolicy):
+    token: str = Field(min_length=1, max_length=4096)
+
+
+class MensajeRecuperacion(BaseModel):
+    message: str = "Si la cuenta existe y está activa, recibirás instrucciones por correo"

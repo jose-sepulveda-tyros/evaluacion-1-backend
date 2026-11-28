@@ -1,11 +1,12 @@
 # Ejecución con Docker
 
-Docker Compose levanta dos servicios: `api` (FastAPI) y `postgres` (PostgreSQL 16). Los datos se guardan en un volumen de Docker, por lo que sobreviven a reinicios y a `docker compose down`. No hace falta instalar Python ni PostgreSQL.
+Docker Compose de desarrollo levanta `api` (FastAPI), `postgres` (PostgreSQL 16) y `mailpit` (correo de pruebas). Los datos PostgreSQL se guardan en un volumen de Docker, por lo que sobreviven a reinicios y a `docker compose down`. No hace falta instalar Python ni PostgreSQL.
 
 ## Requisitos
 
 - Docker y Docker Compose instalados y en ejecución. En Windows y macOS vienen incluidos en Docker Desktop.
 - Puertos libres: `8000` (API) y `5432` (PostgreSQL). Si ya usas un PostgreSQL local, cambia `DB_PORT` en `.env`.
+- Correo local: `1025` (SMTP) y `8025` (buzón Mailpit), publicados solo en `127.0.0.1`.
 
 ## Primera ejecución
 
@@ -27,10 +28,17 @@ La clave JWT no tiene valor predeterminado. Ver [configuración y autenticación
 docker compose ps
 ```
 
-Ambos servicios deben aparecer en estado `healthy` (la API puede tardar unos segundos). Luego abre:
+API y PostgreSQL deben aparecer en estado `healthy`; Mailpit debe estar en ejecución. La API puede tardar unos segundos. Luego abre:
 
 - Swagger UI: http://127.0.0.1:8000/docs
 - OpenAPI JSON: http://127.0.0.1:8000/openapi.json
+- Correo local Mailpit: http://127.0.0.1:8025 (recuperación de contraseña).
+
+La plantilla local usa `APP_ENV=development`, cookies sin Secure solo para HTTP
+local y Mailpit sin TLS. La imagen, fuera de esa configuración, exige modo de
+producción seguro. En Kubero usar `APP_ENV=production`, `AUTH_COOKIE_SECURE=true`,
+el origen HTTPS institucional y SMTP real con STARTTLS. La base se configura
+por separado mediante `DB_*`. No publicar Mailpit ni su buzón en Internet.
 
 Swagger muestra Autenticación, Reservas, Salas, Estudiantes e Incidencias. Sin credencial, `GET /salas` devuelve 401. Después de iniciar sesión en `/auth/login` y usar **Authorize** con el token, devuelve 200 si la API y la base de datos están conectadas.
 

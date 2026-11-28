@@ -36,15 +36,15 @@ class MigracionInicialTests(unittest.TestCase):
             with patch("infrastructure.database.engine", engine):
                 command.upgrade(config, "head")
                 self.assertEqual(set(inspect(engine).get_table_names()),
-                                 {"alembic_version", "salas", "estudiantes", "reservas", "incidencias", "cuentas", "intentos_login"})
+                                 {"alembic_version", "salas", "estudiantes", "reservas", "incidencias", "cuentas", "intentos_login", "sesiones_refresh", "recuperaciones"})
                 with engine.connect() as connection:
                     context = MigrationContext.configure(connection)
-                    self.assertEqual(context.get_current_revision(), "0002")
+                    self.assertEqual(context.get_current_revision(), "0003")
                     self.assertEqual(compare_metadata(context, Base.metadata), [])
                 command.downgrade(config, "base")
                 self.assertEqual(inspect(engine).get_table_names(), ["alembic_version"])
                 command.upgrade(config, "head")
                 with engine.connect() as connection:
-                    self.assertEqual(MigrationContext.configure(connection).get_current_revision(), "0002")
+                    self.assertEqual(MigrationContext.configure(connection).get_current_revision(), "0003")
         finally:
             engine.dispose()
