@@ -11,15 +11,18 @@ from presentation.schemas.dtos.reserva import (
     ReservaPagina,
     ReservaRespuesta,
 )
-from application.services.reserva_service import ReservaService
-from presentation.dependencies import get_reserva_service
+from application.services.reserva_autorizada_service import ReservaAutorizadaService
+from presentation.auth_dependencies import get_authorized_reservation_service
 from fastapi import Depends
 from domain.reserva import Reserva
 from domain.consulta_reservas import ConsultaReservas, PaginaReservas
 
-ServiceDep = Annotated[ReservaService, Depends(get_reserva_service)]
+ServiceDep = Annotated[ReservaAutorizadaService, Depends(get_authorized_reservation_service)]
 
-router = APIRouter(prefix="/reservas", tags=["Reservas"])
+router = APIRouter(prefix="/reservas", tags=["Reservas"], responses={
+    401: {"model": ErrorRespuesta, "description": "Falta una credencial válida"},
+    403: {"model": ErrorRespuesta, "description": "No tienes permiso sobre estas reservas"},
+})
 
 
 @router.post(

@@ -27,6 +27,7 @@ class AccessTokenTests(unittest.TestCase):
             "aud": "reservas-api",
             "purpose": "access",
             "jti": "identificador-unico-de-prueba",
+            "ver": 0,
         }
 
     def test_created_token_identifies_user_and_expires_in_fifteen_minutes(self):
@@ -80,7 +81,7 @@ class AccessTokenTests(unittest.TestCase):
             self.manager.validate_token(token)
 
     def test_missing_required_claim_is_rejected(self):
-        for claim in ("sub", "iat", "exp", "iss", "aud", "purpose", "jti"):
+        for claim in ("sub", "iat", "exp", "iss", "aud", "purpose", "jti", "ver"):
             with self.subTest(claim=claim):
                 payload = dict(self.payload)
                 del payload[claim]

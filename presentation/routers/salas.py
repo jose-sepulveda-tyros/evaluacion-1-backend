@@ -9,14 +9,19 @@ from application.services.sala_service import SalaService
 from presentation.dependencies import get_sala_service
 from fastapi import Depends
 from domain.sala import Sala
+from presentation.auth_dependencies import get_current_account, require_admin
 
 ServiceDep = Annotated[SalaService, Depends(get_sala_service)]
 
-router = APIRouter(prefix="/salas", tags=["Salas"])
+router = APIRouter(prefix="/salas", tags=["Salas"], dependencies=[Depends(get_current_account)], responses={
+    401: {"model": ErrorRespuesta, "description": "Falta una credencial válida"},
+    403: {"model": ErrorRespuesta, "description": "Se requiere administrador"},
+})
 
 
 @router.post(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=SalaRespuesta,
     status_code=status.HTTP_201_CREATED,
     summary="Crear una sala",
@@ -76,6 +81,7 @@ def obtener_sala(
 
 @router.put(
     "/{sala_id}",
+    dependencies=[Depends(require_admin)],
     response_model=SalaRespuesta,
     summary="Actualizar una sala",
     responses={

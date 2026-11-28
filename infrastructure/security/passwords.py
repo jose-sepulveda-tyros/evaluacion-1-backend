@@ -2,6 +2,8 @@
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from functools import lru_cache
+import secrets
 
 
 class Argon2PasswordHasher:
@@ -20,3 +22,9 @@ class Argon2PasswordHasher:
             return self._hasher.verify(password_hash, password)
         except (VerificationError, InvalidHashError):
             return False
+
+
+@lru_cache(maxsize=1)
+def dummy_password_hash() -> str:
+    """Mismo coste Argon2 para credenciales de cuentas que no existen."""
+    return Argon2PasswordHasher().hash_password(secrets.token_urlsafe(32))

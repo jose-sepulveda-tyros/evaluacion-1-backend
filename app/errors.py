@@ -2,6 +2,10 @@
 
 from fastapi import FastAPI, Request
 from domain.errors import ConflictoPersistenciaError
+from domain.cuenta import (
+    CredencialesInvalidasError, PermisoDenegadoError,
+    RegistroEnConflictoError, IntentosExcedidosError,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -22,6 +26,29 @@ from application.services.sala_service import CapacidadEnConflictoError, SalaNoE
 
 
 def registrar_manejadores(app: FastAPI) -> None:
+    def auth_error(status: int, code: str, message: str, headers=None):
+        data = ErrorRespuesta(error=ErrorDetalle(code=code, message=message))
+        return JSONResponse(status_code=status, content=data.model_dump(mode="json"),
+                            headers={"Cache-Control": "no-store", **(headers or {})})
+
+    @app.exception_handler(CredencialesInvalidasError)
+    async def credenciales_invalidas(request: Request, exc: CredencialesInvalidasError):
+        return auth_error(401, "INVALID_CREDENTIALS", "Credenciales inválidas",
+                          {"WWW-Authenticate": "Bearer"})
+
+    @app.exception_handler(PermisoDenegadoError)
+    async def permiso_denegado(request: Request, exc: PermisoDenegadoError):
+        return auth_error(403, "FORBIDDEN", str(exc))
+
+    @app.exception_handler(RegistroEnConflictoError)
+    async def registro_en_conflicto(request: Request, exc: RegistroEnConflictoError):
+        return auth_error(409, "REGISTRATION_CONFLICT", str(exc))
+
+    @app.exception_handler(IntentosExcedidosError)
+    async def intentos_excedidos(request: Request, exc: IntentosExcedidosError):
+        return auth_error(429, "TOO_MANY_ATTEMPTS", str(exc),
+                          {"Retry-After": str(exc.retry_after)})
+
     @app.exception_handler(ConflictoPersistenciaError)
     async def conflicto_persistencia(request: Request, exc: ConflictoPersistenciaError) -> JSONResponse:
         respuesta = ErrorRespuesta(error=ErrorDetalle(code="PERSISTENCE_CONFLICT", message=str(exc)))

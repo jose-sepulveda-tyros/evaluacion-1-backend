@@ -30,7 +30,7 @@ python -m alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-La continuación incorpora PostgreSQL. Para preparar la configuración local, copia `.env.example` como `.env` y cambia `DB_PASSWORD`. Puedes iniciar PostgreSQL con `docker compose up -d postgres` o usar una instalación local configurada con las mismas variables `DB_*`. No subas el archivo `.env` al repositorio.
+La continuación incorpora PostgreSQL. Para preparar la configuración local, copia `.env.example` como `.env`, cambia `DB_PASSWORD` y configura una clave aleatoria `JWT_SECRET_KEY` siguiendo [autenticación](docs/autenticacion.md). Puedes iniciar PostgreSQL con `docker compose up -d postgres` o usar una instalación local configurada con las mismas variables `DB_*`. No subas el archivo `.env` al repositorio.
 
 Comprueba la versión con `python3.12 --version`. En Windows, crea el entorno con `py -3.12 -m venv .venv` y actívalo en PowerShell con `.venv\Scripts\Activate.ps1`; para copiar la plantilla usa `Copy-Item .env.example .env`. Si prefieres ejecutar todo con Docker, sigue [docker.md](docker.md), sin instalar Python localmente.
 
@@ -38,7 +38,7 @@ Comprueba la versión con `python3.12 --version`. En Windows, crea el entorno co
 - [OpenAPI JSON](http://127.0.0.1:8000/openapi.json): contrato generado por FastAPI.
 - `requirements.txt` fija FastAPI, Uvicorn y `email-validator`; Pydantic se instala como dependencia de FastAPI.
 
-En una base nueva, primero registra una sala y un estudiante y usa sus IDs al crear una reserva. Los registros y sus IDs se conservan al reiniciar Uvicorn. La carga inicial está disponible con `python -m infrastructure.seeders.run`, después de aplicar las migraciones y antes de crear datos manualmente. El volumen de Docker conserva PostgreSQL al detener el contenedor; no elimines ese volumen si necesitas conservar sus datos.
+En una base nueva, crea el administrador mediante `python -m presentation.commands.crear_admin`, inicia sesión y autoriza Swagger con el Bearer para gestionar salas. El registro público crea una cuenta de estudiante y su perfil; usa ese `estudiante_id` para reservar. Consulta los [pasos de registro, login y permisos](docs/autenticacion.md). Los registros y sus IDs se conservan al reiniciar Uvicorn. La carga inicial está disponible con `python -m infrastructure.seeders.run`, después de aplicar las migraciones y antes de crear datos del negocio. El volumen de Docker conserva PostgreSQL al detener el contenedor; no elimines ese volumen si necesitas conservar sus datos.
 
 ## Problemática y alcance: P1–P7
 
@@ -51,7 +51,7 @@ Los estudiantes reservan salas de estudio presencialmente o mediante mensajes in
 - **Estudiante:** registra y consulta sus reservas.
 - **Administrador del campus:** administra salas y consulta, registra o resuelve incidencias.
 
-Estos actores describen el uso del sistema; la entrega no implementa autenticación ni permisos por rol.
+Estos actores tienen cuentas autenticadas y permisos diferenciados. El estudiante gestiona sus propias reservas; el administrador gestiona todas y administra salas y perfiles.
 
 ### P3. Consecuencias
 
@@ -86,7 +86,7 @@ Consulta el [diagrama de clases y relaciones del dominio](docs/modelo-dominio.md
 
 ### P6. Fuera de alcance
 
-No incluye frontend, aplicación móvil, autenticación, envío de correos/notificaciones ni despliegue en Internet. La continuación sí incluye persistencia en PostgreSQL.
+No incluye frontend ni aplicación móvil. Este avance incorpora autenticación JWT y permisos, además de PostgreSQL. Refresh, logout, recuperación de contraseña y despliegue institucional están pendientes del siguiente bloque.
 
 ### P7. Criterios de aceptación
 
@@ -118,9 +118,9 @@ infrastructure/
   mappers/                  # Conversiones entre entidades y modelos ORM.
   repositories/             # CRUD SQL, commit y rollback.
   seeders/                  # Datos iniciales; carga completa solo sobre base vacía.
-migrations/                 # Alembic y migración inicial 0001.
+migrations/                 # Alembic: negocio 0001 y cuentas/intentos 0002.
 tests/                      # Pruebas de configuración, modelos y migración.
-tests_manual/               # Colección de 63 solicitudes y verificador HTTP.
+tests_manual/               # Colección de 70 solicitudes y verificación PostgreSQL/HTTP.
 docs/                       # Diagramas de clases y datos.
 ```
 
@@ -141,11 +141,12 @@ python -m alembic upgrade head
 python -m alembic current
 ```
 
-La migración `0001` crea las cuatro tablas usadas por los endpoints; no carga datos. Las tablas no se crean al iniciar FastAPI. El [diagrama de datos](docs/modelo-datos.md) explica sus columnas, claves y relaciones.
+La migración `0001` crea las cuatro tablas de negocio y `0002` agrega cuentas e intentos de login sin borrar datos previos. Ninguna carga datos. Las tablas no se crean al iniciar FastAPI; se preparan con Alembic (la imagen aplica las migraciones antes de arrancar). El [diagrama de datos](docs/modelo-datos.md) describe las entidades del negocio y la [guía de autenticación](docs/autenticacion.md) explica las nuevas tablas.
 
 Para comprobar el código sin conectarse a PostgreSQL:
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
@@ -300,10 +301,9 @@ hashes Argon2id y verifica contraseñas. La librería administra una sal aleator
 por cada hash. Una contraseña incorrecta o un hash inválido devuelve `False`.
 El hash se verifica; no se descifra para recuperar la contraseña original.
 
-Este componente es la base para los futuros servicios de registro e inicio de
-sesión. Aún no incorpora usuarios, endpoints de autenticación ni protección de
-las rutas. La política de longitud mínima se aplicará en los DTO de registro y
-restablecimiento al implementar esos flujos.
+Este componente ya se utiliza en registro, login y alta administrativa. Los DTO
+de registro y alta administrativa exigen entre 12 y 1024 caracteres; la futura
+recuperación reutilizará esta política.
 
 Después de actualizar las dependencias con `python -m pip install -r requirements.txt`,
 las pruebas del componente se ejecutan desde la raíz del proyecto:
@@ -332,11 +332,11 @@ El constructor exige una clave privada del entorno, aleatoria y de al menos
 reinicios y réplicas. Nunca debe guardarse en Git. Emisor y audiencia pueden
 configurarse en el constructor para identificar el despliegue.
 
-Este avance prepara la emisión y validación de tokens. Su conexión con login,
-Bearer, usuarios activos, permisos y revocación de sesiones queda para los
-siguientes bloques. La validación criptográfica por sí sola no autoriza una
-operación ni comprueba la existencia de una cuenta en PostgreSQL. Los endpoints
-actuales todavía no exigen autenticación.
+Los tokens ya se entregan en login y se exigen mediante Bearer en las rutas de
+negocio. Además de la firma se consulta la cuenta y su perfil vigentes en
+PostgreSQL y se compara `ver` con la versión actual de credenciales. Los servicios
+aplican permisos de administrador y propiedad de las reservas. Refresh, logout
+y recuperación siguen pendientes; consultar la [guía de autenticación](docs/autenticacion.md).
 
 Después de instalar las dependencias actualizadas:
 

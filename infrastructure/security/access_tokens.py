@@ -6,13 +6,10 @@ from uuid import uuid4
 
 import jwt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from domain.cuenta import InvalidAccessTokenError
 
 
 ACCESS_TOKEN_LIFETIME_SECONDS = 15 * 60
-
-
-class InvalidAccessTokenError(ValueError):
-    """Credencial inválida; no expone detalles de la firma ni su contenido."""
 
 
 class AccessTokenClaims(BaseModel):
@@ -27,6 +24,7 @@ class AccessTokenClaims(BaseModel):
     aud: str = Field(min_length=1)
     purpose: Literal["access"]
     jti: str = Field(min_length=1, max_length=128)
+    ver: int = Field(ge=0)
 
 
 class AccessTokenManager:
@@ -56,7 +54,7 @@ class AccessTokenManager:
         self._issuer = issuer
         self._audience = audience
 
-    def create_token(self, user_id: int) -> str:
+    def create_token(self, user_id: int, *, credential_version: int = 0) -> str:
         """Emite acceso para el ID de una cuenta previamente autenticada."""
         if type(user_id) is not int or user_id <= 0:
             raise ValueError("El identificador del usuario debe ser un entero positivo")
@@ -69,6 +67,7 @@ class AccessTokenManager:
             aud=self._audience,
             purpose="access",
             jti=uuid4().hex,
+            ver=credential_version,
         )
         return jwt.encode(claims.model_dump(), self._secret_key, algorithm="HS256")
 
@@ -82,7 +81,7 @@ class AccessTokenManager:
                 issuer=self._issuer,
                 audience=self._audience,
                 options={
-                    "require": ["sub", "iat", "exp", "iss", "aud", "purpose", "jti"],
+                    "require": ["sub", "iat", "exp", "iss", "aud", "purpose", "jti", "ver"],
                     "strict_aud": True,
                 },
             )
