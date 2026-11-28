@@ -45,15 +45,18 @@ Carga 3 salas, 3 estudiantes, 5 reservas y 2 incidencias. Si la base ya tiene da
 ## Datos y pruebas
 
 - Los datos **persisten** en el volumen `reservas_postgres_data`. `docker compose down` conserva los datos; `docker compose down -v` **los elimina**.
-- La colección `tests_manual/pruebas.http` y su verificador esperan una base **vacía**. Para repetirla: `docker compose down -v`, luego `docker compose up --build -d` y, desde tu máquina con el entorno virtual activado, `python tests_manual/verificar_coleccion.py`. No cargues los datos iniciales antes de esa prueba.
+- La colección `tests_manual/pruebas.http` y su verificador esperan una base **vacía**, con secuencias nuevas y sin seeders. Para repetir las pruebas, se recomienda `python tests_manual/verificar_postgres.py`: crea y elimina exclusivamente su propia base temporal y conserva los datos del proyecto.
 - `python tests_manual/verificar_postgres.py` prepara su propia base temporal y no modifica la base normal; requiere el servicio `postgres` en ejecución y `.env` configurado.
 
 ## Detener
 
 ```bash
 docker compose down        # detiene y conserva los datos
-docker compose down -v     # detiene y borra los datos
 ```
+
+### Reinicio de una base desechable
+
+Solo si trabajas con datos de prueba que puedes perder, `docker compose down -v` elimina el volumen y todos sus registros. Después, `docker compose up --build -d` crea una base nueva. No uses esta opción para repetir las pruebas sobre una base con datos que quieras conservar.
 
 ## Problemas frecuentes
 

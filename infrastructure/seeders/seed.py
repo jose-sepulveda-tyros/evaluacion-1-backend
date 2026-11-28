@@ -1,3 +1,8 @@
+"""Carga inicial de Benjamín, con protección global ante datos existentes.
+
+Solo carga cuando las cuatro tablas están vacías. PostgreSQL genera los IDs;
+una sola transacción confirma toda la carga o la revierte si ocurre un error.
+"""
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 

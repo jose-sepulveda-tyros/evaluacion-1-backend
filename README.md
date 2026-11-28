@@ -17,10 +17,10 @@ Todos deben comprender y poder explicar el funcionamiento completo. Las responsa
 
 ## Instalación y ejecución
 
-Requiere Python 3.10 o superior. El entorno local de desarrollo se verificó con Python 3.12. Desde la carpeta raíz del proyecto:
+Usa Python 3.12, la versión verificada en desarrollo y utilizada por la imagen Docker. Las dependencias actuales no son compatibles con Python 3.10. Desde la carpeta raíz del proyecto, en macOS o Linux:
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env
@@ -32,13 +32,13 @@ uvicorn app.main:app --reload
 
 La continuación incorpora PostgreSQL. Para preparar la configuración local, copia `.env.example` como `.env` y cambia `DB_PASSWORD`. Puedes iniciar PostgreSQL con `docker compose up -d postgres` o usar una instalación local configurada con las mismas variables `DB_*`. No subas el archivo `.env` al repositorio.
 
-Si `python3` apunta a una versión anterior a 3.10, usa `python3.12 -m venv .venv`. En Windows, la activación en PowerShell es `.venv\Scripts\Activate.ps1`.
+Comprueba la versión con `python3.12 --version`. En Windows, crea el entorno con `py -3.12 -m venv .venv` y actívalo en PowerShell con `.venv\Scripts\Activate.ps1`; para copiar la plantilla usa `Copy-Item .env.example .env`. Si prefieres ejecutar todo con Docker, sigue [docker.md](docker.md), sin instalar Python localmente.
 
 - [Swagger UI](http://127.0.0.1:8000/docs): permite consultar los modelos y ejecutar solicitudes con **Try it out**.
 - [OpenAPI JSON](http://127.0.0.1:8000/openapi.json): contrato generado por FastAPI.
 - `requirements.txt` fija FastAPI, Uvicorn y `email-validator`; Pydantic se instala como dependencia de FastAPI.
 
-En una base nueva, primero registra una sala y un estudiante y usa sus IDs al crear una reserva. Los registros y sus IDs se conservan al reiniciar Uvicorn. Los seeders todavía están pendientes. El volumen de Docker conserva PostgreSQL al detener el contenedor; no elimines ese volumen si necesitas conservar sus datos.
+En una base nueva, primero registra una sala y un estudiante y usa sus IDs al crear una reserva. Los registros y sus IDs se conservan al reiniciar Uvicorn. La carga inicial está disponible con `python -m infrastructure.seeders.run`, después de aplicar las migraciones y antes de crear datos manualmente. El volumen de Docker conserva PostgreSQL al detener el contenedor; no elimines ese volumen si necesitas conservar sus datos.
 
 ## Problemática y alcance: P1–P7
 
@@ -117,6 +117,7 @@ infrastructure/
   models/                   # Tablas SQLAlchemy con PK, FK y relaciones.
   mappers/                  # Conversiones entre entidades y modelos ORM.
   repositories/             # CRUD SQL, commit y rollback.
+  seeders/                  # Datos iniciales; carga completa solo sobre base vacía.
 migrations/                 # Alembic y migración inicial 0001.
 tests/                      # Pruebas de configuración, modelos y migración.
 tests_manual/               # Colección de 63 solicitudes y verificador HTTP.
@@ -129,7 +130,7 @@ Cada solicitud recibe una sesión. Las escrituras confirman la transacción; ant
 
 Para evitar que dos solicitudes validen simultáneamente el mismo horario o cupo, los cambios de reservas y capacidad usan un bloqueo transaccional compartido de PostgreSQL (`pg_advisory_xact_lock`). Se adquiere antes de leer las reglas y se libera al confirmar o revertir. Esta solución serializa esas escrituras, apropiada para el alcance académico; no está pensada para un sistema de gran volumen.
 
-El listado de reservas consulta datos persistidos, pero todavía filtra, ordena y pagina en el servicio. Trasladar esas operaciones a SQL será el siguiente bloque.
+El listado de reservas delega al repositorio los filtros (`WHERE`), el orden (`ORDER BY`) y la paginación (`OFFSET`/`LIMIT`). SQLAlchemy envía estas operaciones a PostgreSQL y solo devuelve los registros de la página solicitada. Una consulta `COUNT` con los mismos filtros obtiene el total sin aplicar el límite; el servicio calcula `total_paginas` y arma la respuesta. Pydantic sigue validando los parámetros de entrada.
 
 ### Preparar las tablas PostgreSQL
 
@@ -152,7 +153,7 @@ Las pruebas de modelos y migración usan SQLite temporal únicamente para verifi
 
 ## Reglas y validaciones
 
-**Pydantic** comprueba IDs y cantidades positivas, longitudes, fechas, horas y correos (`EmailStr`). Los estados de reserva son `activa` y `cancelada`. Los modelos de entrada rechazan campos adicionales. Las horas representan la hora local del campus, sin zona horaria.
+**Pydantic** rechaza el carácter NUL (U+0000) en textos de salas, estudiantes e incidencias, incluido el equipamiento. Capacidad y cantidad de personas admiten hasta 2.147.483.647, el máximo de INTEGER en PostgreSQL; valores mayores devuelven 422. También comprueba IDs y cantidades positivas, longitudes, fechas, horas y correos (`EmailStr`). Los estados de reserva son `activa` y `cancelada`. Los modelos de entrada rechazan campos adicionales. Las horas representan la hora local del campus, sin zona horaria.
 
 **Los servicios** aplican las siguientes reglas:
 
@@ -243,7 +244,7 @@ Las rutas o métodos no implementados conservan los errores predeterminados de F
 
 ## Pruebas reproducibles
 
-La colección [tests_manual/pruebas.http](tests_manual/pruebas.http) amplía el archivo inicial del rol 4. Contiene 63 casos con resultados esperados, cobertura de los 15 endpoints, reglas de negocio, validaciones y paginación con varios registros.
+La colección [tests_manual/pruebas.http](tests_manual/pruebas.http) amplía el archivo inicial del rol 4. Contiene 70 casos con resultados esperados, cobertura de los 15 endpoints, reglas de negocio, validaciones y paginación con varios registros.
 
 1. Para la colección manual, inicia Uvicorn conectado a una base de pruebas recién creada y migrada, sin registros y con secuencias nuevas. No uses una base con datos que quieras conservar.
 2. En otra terminal, desde la raíz del proyecto y con `.venv` activado, ejecuta:
@@ -272,6 +273,41 @@ Con el servicio PostgreSQL disponible y `.env` configurado:
 python tests_manual/verificar_postgres.py
 ```
 
-El script requiere que el usuario PostgreSQL pueda crear bases (el usuario inicial de Docker tiene ese permiso). Crea una base temporal con nombre aleatorio terminado en `_test`, migra, revierte y vuelve a migrar, ejecuta los 63 casos sobre un Uvicorn temporal, reinicia ese servidor y comprueba los datos. También comprueba dos reservas simultáneas: una debe responder 201 y la otra 409. Al terminar elimina exclusivamente la base temporal que acaba de crear, nunca la base normal del `.env`. No requiere que detengas tu API habitual.
+El script requiere que el usuario PostgreSQL pueda crear bases (el usuario inicial de Docker tiene ese permiso). Crea una base temporal con nombre aleatorio terminado en `_test`, migra, revierte y vuelve a migrar, ejecuta los 70 casos sobre un Uvicorn temporal, reinicia ese servidor y comprueba los datos. También comprueba dos reservas simultáneas: una debe responder 201 y la otra 409. Al terminar elimina exclusivamente la base temporal que acaba de crear, nunca la base normal del `.env`. No requiere que detengas tu API habitual.
 
 Resultados del bloque actual: [evidencia de persistencia](tests_manual/evidencia-postgresql.md).
+
+### Datos iniciales (seeders)
+
+La carga inicial fue aportada por Benjamín en la rama `2-dominio-datos` (commit `0c0c488`); se incorporó conservando sus datos y ajustando la protección ante bases parcialmente pobladas.
+
+Después de aplicar las migraciones, antes de iniciar la API:
+
+```bash
+python -m infrastructure.seeders.run
+```
+
+Con la API construida en Docker también puede ejecutarse `docker compose exec api python -m infrastructure.seeders.run`. La imagen debe incluir estos archivos; reconstruirla si fue creada antes de incorporarlos.
+
+El comando carga 3 salas, 3 estudiantes, 5 reservas y 2 incidencias, con relaciones y horarios coherentes. Solo escribe si las cuatro tablas están vacías. Si alguna tiene registros, omite toda la carga y lo informa, sin borrar ni completar tablas parcialmente. Ejecutarlo otra vez no duplica datos. Toda la carga ocurre en una transacción; un error revierte todos los registros de esa ejecución.
+
+Las pruebas HTTP de `pruebas.http` esperan una base vacía, por lo que no deben ejecutarse sobre la base de demostración después de sembrarla. `python tests_manual/verificar_postgres.py` prepara su propia base temporal aislada.
+
+### Contraseñas: primer avance de autenticación
+
+`infrastructure/security/passwords.py` contiene `Argon2PasswordHasher`, que genera
+hashes Argon2id y verifica contraseñas. La librería administra una sal aleatoria
+por cada hash. Una contraseña incorrecta o un hash inválido devuelve `False`.
+El hash se verifica; no se descifra para recuperar la contraseña original.
+
+Este componente es la base para los futuros servicios de registro e inicio de
+sesión. Aún no incorpora usuarios, endpoints de autenticación ni protección de
+las rutas. La política de longitud mínima se aplicará en los DTO de registro y
+restablecimiento al implementar esos flujos.
+
+Después de actualizar las dependencias con `python -m pip install -r requirements.txt`,
+las pruebas del componente se ejecutan desde la raíz del proyecto:
+
+```bash
+python -m unittest tests.unit.test_passwords -v
+```
