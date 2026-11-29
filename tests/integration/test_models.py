@@ -4,7 +4,7 @@ from datetime import date, time
 from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from tests.test_database import _TEST_DB_CONFIG
+from tests.unit.test_database import _TEST_DB_CONFIG
 from infrastructure.database import Base
 from infrastructure.models import SalaModel, EstudianteModel, ReservaModel, IncidenciaSalaModel
 from domain.sala import Sala, NuevaSala

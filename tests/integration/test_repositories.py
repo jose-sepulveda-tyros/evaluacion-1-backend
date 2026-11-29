@@ -5,7 +5,7 @@ from datetime import date, time
 from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
-from tests.test_database import _TEST_DB_CONFIG
+from tests.unit.test_database import _TEST_DB_CONFIG
 from infrastructure.database import Base
 from infrastructure.repositories.sala_repository import SalaRepository
 from infrastructure.repositories.estudiante_repository import EstudianteRepository

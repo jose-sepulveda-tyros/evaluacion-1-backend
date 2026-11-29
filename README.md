@@ -86,7 +86,7 @@ Consulta el [diagrama de clases y relaciones del dominio](docs/modelo-dominio.md
 
 ### P6. Fuera de alcance
 
-No incluye frontend ni aplicación móvil. Incluye autenticación JWT, permisos, refresh rotativo, logout y recuperación por correo, además de PostgreSQL. El despliegue institucional, CI/CD y la cobertura global de la entrega final siguen pendientes.
+No incluye frontend ni aplicación móvil. Incluye autenticación JWT, permisos, refresh rotativo, logout y recuperación por correo, además de PostgreSQL. El despliegue institucional y CI/CD siguen pendientes.
 
 ### P7. Criterios de aceptación
 
@@ -119,7 +119,7 @@ infrastructure/
   repositories/             # CRUD SQL, commit y rollback.
   seeders/                  # Datos iniciales; carga completa solo sobre base vacía.
 migrations/                 # Alembic: negocio 0001, cuentas 0002 y sesiones/recuperación 0003.
-tests/                      # Pruebas de configuración, modelos y migración.
+tests/                      # Pruebas automatizadas: unit, integration y e2e.
 tests_manual/               # Colección de 70 solicitudes y verificación PostgreSQL/HTTP.
 docs/                       # Diagramas de clases y datos.
 ```
@@ -143,14 +143,14 @@ python -m alembic current
 
 La migración `0001` crea las cuatro tablas de negocio, `0002` agrega cuentas e intentos de login y `0003` incorpora refresh y recuperación, sin borrar datos previos. Ninguna carga datos. Las tablas no se crean al iniciar FastAPI; se preparan con Alembic (la imagen aplica las migraciones antes de arrancar). El [diagrama de datos](docs/modelo-datos.md) describe las entidades del negocio y la [guía de autenticación](docs/autenticacion.md) explica las nuevas tablas.
 
-Para comprobar el código sin conectarse a PostgreSQL:
+Para ejecutar solo las pruebas unitarias, sin conectarse a PostgreSQL:
 
 ```bash
 python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
+python -m pytest tests/unit
 ```
 
-Las pruebas de modelos y migración usan SQLite temporal únicamente para verificar conversiones, referencias y creación/reversión del esquema. No acreditan la ejecución en PostgreSQL. Se puede revisar el SQL PostgreSQL sin conexión con `python -m alembic upgrade head --sql`. La comprobación real de migraciones, CRUD, reinicio y solicitudes simultáneas se puede repetir con el script indicado abajo.
+Las pruebas de modelos y migración usan SQLite temporal únicamente para verificar conversiones, referencias y creación/reversión del esquema. No acreditan la ejecución en PostgreSQL; eso lo comprueban `tests/integration/test_postgres_alembic.py` y las [pruebas automatizadas](#pruebas-automatizadas) E2E. Se puede revisar el SQL PostgreSQL sin conexión con `python -m alembic upgrade head --sql`. La comprobación real de migraciones, CRUD, reinicio y solicitudes simultáneas se puede repetir con el script indicado abajo.
 
 ## Reglas y validaciones
 
@@ -356,7 +356,51 @@ Después de instalar las dependencias actualizadas:
 
 ```bash
 python -m unittest tests.unit.test_access_tokens -v
-python -m unittest discover -s tests -v
 ```
 
 Referencia de implementación: [API oficial de PyJWT](https://pyjwt.readthedocs.io/en/stable/api.html).
+
+## Pruebas automatizadas
+
+Requisitos:
+
+- Entorno virtual activado y Docker en ejecución.
+- Archivo `.env` configurado a partir de `.env.example`. Docker Compose lo necesita. Las pruebas leen `DB_HOST`, `DB_PORT`, `DB_USER` y `DB_PASSWORD`; las variables de entorno tienen prioridad sobre `.env`.
+- El usuario de PostgreSQL debe poder crear bases (el usuario inicial de Docker puede).
+
+Instala las dependencias y levanta PostgreSQL y Mailpit. No necesitas levantar la API: las pruebas E2E inician la suya en un puerto libre.
+
+```powershell
+python -m pip install -r requirements.txt -r requirements-dev.txt
+docker compose up -d postgres mailpit
+```
+
+Ejecutar por nivel:
+
+```powershell
+python -m pytest tests/unit
+python -m pytest tests/integration
+python -m pytest tests/e2e
+```
+
+Ejecutar todas con cobertura (mínimo 85 %). El primer comando falla si falla una prueba y el segundo si la cobertura no alcanza el mínimo; en una automatización (CI) cualquiera de los dos fallos debe detenerla.
+
+```powershell
+python -m coverage run -m pytest
+python -m coverage report --omit="tests/*,tests_manual/*,.venv/*" --fail-under=85
+```
+
+### Qué cubre cada nivel
+
+| Nivel | Qué comprueba | Servicios |
+|---|---|---|
+| `tests/unit` | Componentes aislados: configuración, entidades, contraseñas, tokens y SMTP. | Ninguno |
+| `tests/integration` | Colaboración entre capas. La mayoría usa SQLite temporal o no usa base. `test_postgres_alembic.py` usa PostgreSQL real: migraciones, restricciones, seeders, registro, rotación de refresh y recuperación, incluidas dos confirmaciones simultáneas. `test_errores_404.py` comprueba que los recursos inexistentes devuelvan 404. | PostgreSQL (solo `test_postgres_alembic.py`) |
+| `tests/e2e` | Tres flujos por HTTP contra la API en ejecución: (1) acceso, reserva y logout con rechazo posterior del refresh; (2) recuperación por correo de uso único e invalidación de sesiones; (3) permisos 401, 403 y acceso autorizado según rol y propiedad. | PostgreSQL y Mailpit |
+
+Las pruebas de PostgreSQL y E2E crean bases temporales cuyo nombre termina en `_test`, aplican las migraciones y al terminar eliminan solo esas bases; no usan la base indicada en `DB_NAME`. Si falta un servicio que necesitan, **fallan**: no se omiten.
+
+La prueba de confirmaciones simultáneas depende de cómo se intercalen las solicitudes: ayuda a detectar errores de concurrencia, pero que pase no demuestra que no existan.
+
+Última ejecución registrada (29-11-2026, Windows, Python 3.12.10): 111 pruebas aprobadas, 1 advertencia de recolección de pytest (`TestMailbox`) y 94 % de cobertura. Los resultados se deben volver a comprobar después de cambiar el código.
+
