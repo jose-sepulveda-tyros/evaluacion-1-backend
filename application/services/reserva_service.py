@@ -1,6 +1,6 @@
 """Casos de uso de reservas y reglas de negocio."""
 
-from domain.reserva import Reserva
+from domain.reserva import Reserva, NuevaReserva
 from domain.consulta_reservas import ConsultaReservas, PaginaReservas
 
 
@@ -34,13 +34,13 @@ class ReservaService:
         self.sala_repository = sala_repository
         self.estudiante_repository = estudiante_repository
 
-    def validar_horario(self, datos: Reserva) -> None:
+    def validar_horario(self, datos: NuevaReserva) -> None:
         if datos.hora_fin <= datos.hora_inicio:
             raise HorarioInvalidoError(
                 "La hora de fin debe ser estrictamente posterior a la hora de inicio"
             )
 
-    def validar_recursos_relacionados(self, datos: Reserva) -> None:
+    def validar_recursos_relacionados(self, datos: NuevaReserva) -> None:
         sala = self.sala_repository.obtener(datos.sala_id)
         if sala is None:
             raise RecursoRelacionadoNoEncontradoError(
@@ -57,7 +57,7 @@ class ReservaService:
 
     def validar_reserva(
         self,
-        datos: Reserva, reserva_id: int | None = None
+        datos: NuevaReserva, reserva_id: int | None = None
     ) -> None:
         self.validar_horario(datos)
         self.validar_recursos_relacionados(datos)
@@ -91,7 +91,7 @@ class ReservaService:
                 "Un estudiante no puede tener más de 2 reservas activas en el mismo día"
             )
 
-    def crear_reserva(self, datos: Reserva) -> Reserva:
+    def crear_reserva(self, datos: NuevaReserva) -> Reserva:
         self.reserva_repository.bloquear_reglas()
         self.validar_reserva(datos)
         return self.reserva_repository.crear(datos)
@@ -112,7 +112,7 @@ class ReservaService:
             raise ReservaNoEncontradaError(f"No existe una reserva con el ID {reserva_id}")
         return reserva
 
-    def actualizar_reserva(self, reserva_id: int, datos: Reserva) -> Reserva:
+    def actualizar_reserva(self, reserva_id: int, datos: NuevaReserva) -> Reserva:
         self.reserva_repository.bloquear_reglas()
         self.obtener_reserva(reserva_id)
         self.validar_reserva(datos, reserva_id=reserva_id)

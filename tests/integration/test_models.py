@@ -4,13 +4,13 @@ from datetime import date, time
 from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from tests.test_database import _TEST_DB_CONFIG
+from tests.unit.test_database import _TEST_DB_CONFIG
 from infrastructure.database import Base
 from infrastructure.models import SalaModel, EstudianteModel, ReservaModel, IncidenciaSalaModel
-from domain.sala import Sala
-from domain.estudiante import Estudiante
-from domain.reserva import Reserva
-from domain.incidencia_sala import IncidenciaSala
+from domain.sala import Sala, NuevaSala
+from domain.estudiante import Estudiante, NuevoEstudiante
+from domain.reserva import Reserva, NuevaReserva
+from domain.incidencia_sala import IncidenciaSala, NuevaIncidenciaSala
 from infrastructure.mappers import sala_mapper, estudiante_mapper, reserva_mapper, incidencia_mapper
 
 
@@ -27,16 +27,16 @@ class ModelosTests(unittest.TestCase):
         self.engine.dispose()
 
     def test_modelos_conservan_datos_y_mappers_no_comparten_listas(self):
-        sala = Sala(id=None, nombre="Sala Norte", capacidad=6, ubicacion="Piso 1", equipamiento=["Pizarra"])
+        sala = NuevaSala(nombre="Sala Norte", capacidad=6, ubicacion="Piso 1", equipamiento=["Pizarra"])
         modelo = sala_mapper.a_modelo(sala)
         self.session.add(modelo)
         self.session.flush()
-        estudiante = Estudiante(id=None, nombre="Ana Pérez", carrera="Informática", correo="ana@example.com", activo=True)
+        estudiante = NuevoEstudiante(nombre="Ana Pérez", carrera="Informática", correo="ana@example.com", activo=True)
         alumno = estudiante_mapper.a_modelo(estudiante)
         self.session.add(alumno)
         self.session.flush()
-        reserva = Reserva(id=None, sala_id=modelo.id, estudiante_id=alumno.id, fecha=date(2026,11,3), hora_inicio=time(10), hora_fin=time(11), cantidad_personas=3, estado="activa")
-        incidencia = IncidenciaSala(id=None, sala_id=modelo.id, reporte="Falta un plumón", fecha=date(2026,11,3), resuelto=False)
+        reserva = NuevaReserva(sala_id=modelo.id, estudiante_id=alumno.id, fecha=date(2026,11,3), hora_inicio=time(10), hora_fin=time(11), cantidad_personas=3, estado="activa")
+        incidencia = NuevaIncidenciaSala(sala_id=modelo.id, reporte="Falta un plumón", fecha=date(2026,11,3), resuelto=False)
         reservada = reserva_mapper.a_modelo(reserva)
         reportada = incidencia_mapper.a_modelo(incidencia)
         self.session.add_all([reservada, reportada])
@@ -49,8 +49,11 @@ class ModelosTests(unittest.TestCase):
         self.assertEqual(sala.equipamiento, ["Pizarra"])
         for original, orm, mapper in [(estudiante, alumno, estudiante_mapper), (reserva, reservada, reserva_mapper), (incidencia, reportada, incidencia_mapper)]:
             with self.subTest(tipo=type(original).__name__):
-                original.id = orm.id
-                self.assertEqual(mapper.a_dominio(orm), original)
+                persistida = mapper.a_dominio(orm)
+                self.assertIsInstance(persistida.id, int)
+                self.assertEqual(persistida.id, orm.id)
+                for campo, valor in vars(original).items():
+                    self.assertEqual(getattr(persistida, campo), valor)
         self.assertEqual([r.id for r in modelo.reservas], [reservada.id])
         self.assertEqual([r.id for r in alumno.reservas], [reservada.id])
         self.assertEqual([r.id for r in modelo.incidencias], [reportada.id])
@@ -69,6 +72,7 @@ class ModelosTests(unittest.TestCase):
 
     def test_claves_foraneas_apuntan_a_las_entidades_correctas(self):
         inspector = inspect(self.engine)
-        self.assertEqual(set(inspector.get_table_names()), {"salas", "estudiantes", "reservas", "incidencias"})
+        self.assertEqual(set(inspector.get_table_names()), {"salas", "estudiantes", "reservas", "incidencias", "cuentas", "intentos_login", "sesiones_refresh", "recuperaciones"})
+        self.assertEqual(inspector.get_foreign_keys("cuentas")[0]["referred_table"], "estudiantes")
         self.assertEqual({(tuple(f["constrained_columns"]), f["referred_table"]) for f in inspector.get_foreign_keys("reservas")}, {(("sala_id",), "salas"), (("estudiante_id",), "estudiantes")})
         self.assertEqual(inspector.get_foreign_keys("incidencias")[0]["referred_table"], "salas")

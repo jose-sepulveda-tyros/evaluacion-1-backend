@@ -1,6 +1,6 @@
 """Casos de uso de salas y coherencia con las reservas activas."""
 
-from domain.sala import Sala
+from domain.sala import Sala, NuevaSala
 
 
 class SalaNoEncontradaError(LookupError):
@@ -16,7 +16,7 @@ class SalaService:
         self.sala_repository = sala_repository
         self.reserva_repository = reserva_repository
 
-    def crear_sala(self, datos: Sala) -> Sala:
+    def crear_sala(self, datos: NuevaSala) -> Sala:
         return self.sala_repository.crear(datos)
 
     def listar_salas(self) -> list[Sala]:
@@ -28,7 +28,7 @@ class SalaService:
             raise SalaNoEncontradaError(f"No existe una sala con el ID {sala_id}")
         return sala
 
-    def actualizar_sala(self, sala_id: int, datos: Sala) -> Sala:
+    def actualizar_sala(self, sala_id: int, datos: NuevaSala) -> Sala:
         self.sala_repository.bloquear_reglas()
         self.obtener_sala(sala_id)
         for reserva in self.reserva_repository.listar():

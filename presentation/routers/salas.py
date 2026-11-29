@@ -8,15 +8,20 @@ from presentation.schemas.dtos.sala import SalaActualizar, SalaCrear, SalaRespue
 from application.services.sala_service import SalaService
 from presentation.dependencies import get_sala_service
 from fastapi import Depends
-from domain.sala import Sala
+from domain.sala import Sala, NuevaSala
+from presentation.auth_dependencies import get_current_account, require_admin
 
 ServiceDep = Annotated[SalaService, Depends(get_sala_service)]
 
-router = APIRouter(prefix="/salas", tags=["Salas"])
+router = APIRouter(prefix="/salas", tags=["Salas"], dependencies=[Depends(get_current_account)], responses={
+    401: {"model": ErrorRespuesta, "description": "Falta una credencial válida"},
+    403: {"model": ErrorRespuesta, "description": "Se requiere administrador"},
+})
 
 
 @router.post(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=SalaRespuesta,
     status_code=status.HTTP_201_CREATED,
     summary="Crear una sala",
@@ -32,7 +37,7 @@ router = APIRouter(prefix="/salas", tags=["Salas"])
 )
 def crear_sala(service: ServiceDep, datos: SalaCrear, response: Response) -> Sala:
     """Registra una sala en la base de datos y genera su ID."""
-    sala = service.crear_sala(Sala(id=None, **datos.model_dump()))
+    sala = service.crear_sala(NuevaSala(**datos.model_dump()))
     response.headers["Location"] = f"/salas/{sala.id}"
     return sala
 
@@ -76,6 +81,7 @@ def obtener_sala(
 
 @router.put(
     "/{sala_id}",
+    dependencies=[Depends(require_admin)],
     response_model=SalaRespuesta,
     summary="Actualizar una sala",
     responses={
@@ -102,4 +108,4 @@ def actualizar_sala(
 
     Rechaza una capacidad inferior a la cantidad de personas de una reserva activa.
     """
-    return service.actualizar_sala(sala_id, Sala(id=sala_id, **datos.model_dump()))
+    return service.actualizar_sala(sala_id, NuevaSala(**datos.model_dump()))

@@ -1,10 +1,10 @@
-from domain.estudiante import Estudiante
+from domain.estudiante import Estudiante, NuevoEstudiante
 from infrastructure.models.estudiante_model import EstudianteModel
 
 
-def a_modelo(entidad: Estudiante) -> EstudianteModel:
+def a_modelo(entidad: NuevoEstudiante) -> EstudianteModel:
+    """Convierte a modelo sin ID: lo genera la base de datos."""
     return EstudianteModel(
-        id=entidad.id,
         nombre=entidad.nombre,
         carrera=entidad.carrera,
         correo=entidad.correo,

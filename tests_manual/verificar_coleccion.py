@@ -11,6 +11,7 @@ El verificador se detiene en el primer fallo y no borra ni reinicia datos.
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -78,6 +79,7 @@ def verificar(enviar):
     esperadas = {
         (metodo, re.sub(r"\{[^}]+\}", "{id}", ruta))
         for ruta, operaciones in spec["paths"].items()
+        if not ruta.startswith("/auth/")  # Autenticación tiene su suite propia.
         for metodo in operaciones
         if metodo in {"get", "post", "put", "patch", "delete"}
     }
@@ -91,13 +93,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     args = parser.parse_args()
+    token = os.environ.get("API_TEST_TOKEN", "")
+    if not token:
+        print("Falta API_TEST_TOKEN con un token de administrador (ver docs/autenticacion.md)", file=sys.stderr)
+        return 1
 
     def enviar(metodo, ruta, payload):
         datos = json.dumps(payload).encode("utf-8") if payload is not None else None
         request = Request(
             args.base_url.rstrip("/") + ruta,
             data=datos,
-            headers={"Content-Type": "application/json"} if datos is not None else {},
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
             method=metodo,
         )
         try:

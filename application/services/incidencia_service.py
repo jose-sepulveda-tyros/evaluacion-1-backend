@@ -1,6 +1,6 @@
 """Registro y seguimiento de incidencias de salas."""
 
-from domain.incidencia_sala import IncidenciaSala
+from domain.incidencia_sala import IncidenciaSala, NuevaIncidenciaSala
 
 from application.services.sala_service import SalaNoEncontradaError
 
@@ -14,7 +14,7 @@ class IncidenciaService:
         self.incidencia_repository = incidencia_repository
         self.sala_repository = sala_repository
 
-    def crear_incidencia(self, datos: IncidenciaSala) -> IncidenciaSala:
+    def crear_incidencia(self, datos: NuevaIncidenciaSala) -> IncidenciaSala:
         if not self.sala_repository.existe(datos.sala_id):
             raise SalaNoEncontradaError(f"No existe una sala con el ID {datos.sala_id}")
         return self.incidencia_repository.crear(datos)

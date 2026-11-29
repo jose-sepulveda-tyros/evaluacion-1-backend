@@ -1,6 +1,6 @@
 # Modelo de dominio: reservas de salas de estudio
 
-El sistema contiene **cuatro entidades** y **tres relaciones uno a muchos**. El diagrama representa sus atributos actuales, contrastados con los modelos Pydantic del proyecto. Cada entidad tiene un ID y al menos cuatro atributos adicionales.
+El sistema contiene **cuatro entidades de negocio** y **tres relaciones uno a muchos**; a ellas se agrega la cuenta de acceso, descrita al final. El diagrama representa sus atributos actuales, contrastados con los modelos Pydantic del proyecto. Cada entidad tiene un ID y al menos cuatro atributos adicionales.
 
 ```mermaid
 classDiagram
@@ -64,7 +64,7 @@ Las entidades independientes ya existen como dataclasses en `domain/`: `Sala`, `
 
 Los servicios en `application/services/` reciben entidades de dominio y repositorios SQL. Los routers convierten los DTO de entrada a entidades; los modelos Pydantic de respuesta validan la salida. Los repositorios de `infrastructure/repositories/` usan mappers para guardar y recuperar las entidades mediante SQLAlchemy.
 
-Los DTO de creación no reciben el ID. En las entidades de dominio, `id=None` representa un registro nuevo, antes de persistir. `IncidenciaSalaActualizar` sigue permitiendo cambiar únicamente `resuelto`.
+Los DTO de creación no reciben el ID. Cada entidad tiene dos formas: la **nueva** (`NuevaSala`, `NuevoEstudiante`, `NuevaReserva`, `NuevaIncidenciaSala`), sin campo `id`, que es lo que reciben servicios y repositorios al crear o reemplazar; y la **persistida** (`Sala`, `Estudiante`, `Reserva`, `IncidenciaSala`), que hereda de la nueva y tiene `id: int` obligatorio. Solo la base de datos asigna el ID: ya no existen IDs `None` ni ficticios. `IncidenciaSalaActualizar` sigue permitiendo cambiar únicamente `resuelto`.
 
 Las relaciones de las nuevas tablas están documentadas en [modelo-datos.md](modelo-datos.md). La API utiliza estas claves foráneas en PostgreSQL; los servicios también comprueban los recursos relacionados antes de escribir.
 
@@ -77,3 +77,33 @@ Las relaciones de las nuevas tablas están documentadas en [modelo-datos.md](mod
 - Reducir la capacidad de una sala no puede dejar reservas activas con más personas que la nueva capacidad.
 
 Las reglas anteriores se implementan en los servicios; Pydantic se ocupa de tipos, formatos y restricciones de campos. Los estados `Estudiante.activo` e `IncidenciaSala.resuelto` se almacenan, pero actualmente no bloquean reservas ni modifican la disponibilidad de una sala.
+
+## Cuenta de acceso
+
+La cuenta (`domain/cuenta.py`) es una identidad distinta del perfil de negocio `Estudiante`: quién inicia sesión no es lo mismo que a quién pertenecen las reservas. La cuenta persistida siempre tiene `id`. Las sesiones refresh y los permisos de recuperación no son entidades de dominio: se guardan en tablas propias (ver [modelo-datos.md](modelo-datos.md)) y el servicio de autenticación solo maneja resultados internos (`SesionEmitida`, `SesionPersistida`).
+
+```mermaid
+classDiagram
+    direction LR
+
+    class Cuenta {
+        +int id
+        +str correo
+        +Rol rol
+        +int estudiante_id
+        +bool activo
+        +int credential_version
+        -str password_hash
+    }
+
+    class Estudiante
+
+    Estudiante "0..1" <-- "0..1" Cuenta : perfil
+```
+
+| Concepto | Decisión |
+|---|---|
+| Perfil | `estudiante_id` es opcional y único: un estudiante tiene como máximo una cuenta y un administrador no necesita perfil. Una cuenta de estudiante exige perfil. |
+| Rol | `estudiante` o `admin`. El cliente nunca lo elige al registrarse. |
+| Contraseña | Solo existe `password_hash` (Argon2id), excluido de la representación de la entidad; nunca el texto. |
+| Versión de credenciales | `credential_version` sube al restablecer la contraseña e invalida los access tokens anteriores (claim `ver`) y las sesiones previas. |

@@ -12,11 +12,16 @@ from presentation.schemas.dtos.incidencia_sala import (
 from application.services.incidencia_service import IncidenciaService
 from presentation.dependencies import get_incidencia_service
 from fastapi import Depends
-from domain.incidencia_sala import IncidenciaSala
+from domain.incidencia_sala import IncidenciaSala, NuevaIncidenciaSala
+from presentation.auth_dependencies import AccountDep, get_current_account, require_admin
+from application.services.autorizacion import exigir_estado_inicial_incidencia
 
 ServiceDep = Annotated[IncidenciaService, Depends(get_incidencia_service)]
 
-router = APIRouter(prefix="/incidencias", tags=["Incidencias"])
+router = APIRouter(prefix="/incidencias", tags=["Incidencias"], dependencies=[Depends(get_current_account)], responses={
+    401: {"model": ErrorRespuesta, "description": "Falta una credencial válida"},
+    403: {"model": ErrorRespuesta, "description": "Se requiere administrador"},
+})
 
 
 @router.post(
@@ -38,16 +43,18 @@ router = APIRouter(prefix="/incidencias", tags=["Incidencias"])
         },
     ),
 )
-def crear_incidencia(service: ServiceDep, datos: IncidenciaSalaCrear) -> IncidenciaSala:
+def crear_incidencia(service: ServiceDep, datos: IncidenciaSalaCrear, cuenta: AccountDep) -> IncidenciaSala:
     """Registra un reporte y su fecha para una sala existente; genera un ID.
 
     El estado resuelto es falso por defecto.
     """
-    return service.crear_incidencia(IncidenciaSala(id=None, **datos.model_dump()))
+    exigir_estado_inicial_incidencia(cuenta, datos.resuelto)
+    return service.crear_incidencia(NuevaIncidenciaSala(**datos.model_dump()))
 
 
 @router.get(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=list[IncidenciaSalaRespuesta],
     summary="Listar incidencias",
     openapi_extra=doc.ejemplos(
@@ -61,6 +68,7 @@ def listar_incidencias(service: ServiceDep) -> list[IncidenciaSala]:
 
 @router.put(
     "/{incidencia_id}",
+    dependencies=[Depends(require_admin)],
     response_model=IncidenciaSalaRespuesta,
     summary="Actualizar el estado de una incidencia",
     responses={409: {"model": ErrorRespuesta, "description": "Conflicto con recursos relacionados"},
