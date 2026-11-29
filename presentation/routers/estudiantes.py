@@ -8,7 +8,7 @@ from presentation.schemas.dtos.estudiante import EstudianteCrear, EstudianteResp
 from application.services.estudiante_service import EstudianteService
 from presentation.dependencies import get_estudiante_service
 from fastapi import Depends
-from domain.estudiante import Estudiante
+from domain.estudiante import Estudiante, NuevoEstudiante
 from presentation.auth_dependencies import AccountDep, get_current_account, require_admin
 from application.services.autorizacion import exigir_estudiante_propio
 
@@ -38,7 +38,7 @@ router = APIRouter(prefix="/estudiantes", tags=["Estudiantes"], dependencies=[De
 )
 def crear_estudiante(service: ServiceDep, datos: EstudianteCrear, response: Response) -> Estudiante:
     """Registra nombre, carrera, correo y estado activo en la base de datos; genera un ID."""
-    estudiante = service.crear_estudiante(Estudiante(id=None, **datos.model_dump()))
+    estudiante = service.crear_estudiante(NuevoEstudiante(**datos.model_dump()))
     response.headers["Location"] = f"/estudiantes/{estudiante.id}"
     return estudiante
 

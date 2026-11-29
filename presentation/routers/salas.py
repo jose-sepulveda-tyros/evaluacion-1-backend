@@ -8,7 +8,7 @@ from presentation.schemas.dtos.sala import SalaActualizar, SalaCrear, SalaRespue
 from application.services.sala_service import SalaService
 from presentation.dependencies import get_sala_service
 from fastapi import Depends
-from domain.sala import Sala
+from domain.sala import Sala, NuevaSala
 from presentation.auth_dependencies import get_current_account, require_admin
 
 ServiceDep = Annotated[SalaService, Depends(get_sala_service)]
@@ -37,7 +37,7 @@ router = APIRouter(prefix="/salas", tags=["Salas"], dependencies=[Depends(get_cu
 )
 def crear_sala(service: ServiceDep, datos: SalaCrear, response: Response) -> Sala:
     """Registra una sala en la base de datos y genera su ID."""
-    sala = service.crear_sala(Sala(id=None, **datos.model_dump()))
+    sala = service.crear_sala(NuevaSala(**datos.model_dump()))
     response.headers["Location"] = f"/salas/{sala.id}"
     return sala
 
@@ -108,4 +108,4 @@ def actualizar_sala(
 
     Rechaza una capacidad inferior a la cantidad de personas de una reserva activa.
     """
-    return service.actualizar_sala(sala_id, Sala(id=sala_id, **datos.model_dump()))
+    return service.actualizar_sala(sala_id, NuevaSala(**datos.model_dump()))

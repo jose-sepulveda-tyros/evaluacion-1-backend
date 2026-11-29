@@ -1,6 +1,6 @@
 """Casos de uso de estudiantes con almacenamiento persistente."""
 
-from domain.estudiante import Estudiante
+from domain.estudiante import Estudiante, NuevoEstudiante
 
 
 class EstudianteNoEncontradoError(LookupError):
@@ -11,7 +11,7 @@ class EstudianteService:
     def __init__(self, estudiante_repository):
         self.estudiante_repository = estudiante_repository
 
-    def crear_estudiante(self, datos: Estudiante) -> Estudiante:
+    def crear_estudiante(self, datos: NuevoEstudiante) -> Estudiante:
         return self.estudiante_repository.crear(datos)
 
     def listar_estudiantes(self) -> list[Estudiante]:

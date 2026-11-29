@@ -1,10 +1,10 @@
-from domain.incidencia_sala import IncidenciaSala
+from domain.incidencia_sala import IncidenciaSala, NuevaIncidenciaSala
 from infrastructure.models.incidencia_sala_model import IncidenciaSalaModel
 
 
-def a_modelo(entidad: IncidenciaSala) -> IncidenciaSalaModel:
+def a_modelo(entidad: NuevaIncidenciaSala) -> IncidenciaSalaModel:
+    """Convierte a modelo sin ID: lo genera la base de datos."""
     return IncidenciaSalaModel(
-        id=entidad.id,
         sala_id=entidad.sala_id,
         reporte=entidad.reporte,
         fecha=entidad.fecha,

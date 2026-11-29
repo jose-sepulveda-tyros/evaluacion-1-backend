@@ -4,10 +4,9 @@ from typing import Literal
 
 
 @dataclass
-class Reserva:
-    """Entidad Reserva; id es None antes de persistir."""
+class NuevaReserva:
+    """Datos de una reserva que aún no se guarda: todavía no tiene ID."""
 
-    id: int | None
     sala_id: int
     estudiante_id: int
     fecha: date
@@ -15,3 +14,10 @@ class Reserva:
     hora_fin: time
     cantidad_personas: int
     estado: Literal["activa", "cancelada"]
+
+
+@dataclass
+class Reserva(NuevaReserva):
+    """Reserva ya persistida: el ID lo asigna la base de datos y es obligatorio."""
+
+    id: int

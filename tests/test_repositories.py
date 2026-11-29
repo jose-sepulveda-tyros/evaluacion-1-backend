@@ -11,10 +11,10 @@ from infrastructure.repositories.sala_repository import SalaRepository
 from infrastructure.repositories.estudiante_repository import EstudianteRepository
 from infrastructure.repositories.reserva_repository import ReservaRepository
 from infrastructure.repositories.incidencia_repository import IncidenciaRepository
-from domain.sala import Sala
-from domain.estudiante import Estudiante
-from domain.reserva import Reserva
-from domain.incidencia_sala import IncidenciaSala
+from domain.sala import NuevaSala
+from domain.estudiante import NuevoEstudiante
+from domain.reserva import NuevaReserva
+from domain.incidencia_sala import NuevaIncidenciaSala
 from domain.errors import ConflictoPersistenciaError
 
 
@@ -32,10 +32,10 @@ class RepositoriosTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_crud_persiste_entre_sesiones_para_las_cuatro_entidades(self):
-        sala = SalaRepository(self.session).crear(Sala(None,'Sala Norte',6,'Piso uno',['Pizarra']))
-        alumno = EstudianteRepository(self.session).crear(Estudiante(None,'Ana Pérez','Informática','ana@example.com',True))
-        reserva = ReservaRepository(self.session).crear(Reserva(None,sala.id,alumno.id,date(2026,11,3),time(10),time(11),2,'activa'))
-        incidencia = IncidenciaRepository(self.session).crear(IncidenciaSala(None,sala.id,'Falta plumón',date(2026,11,3),False))
+        sala = SalaRepository(self.session).crear(NuevaSala('Sala Norte',6,'Piso uno',['Pizarra']))
+        alumno = EstudianteRepository(self.session).crear(NuevoEstudiante('Ana Pérez','Informática','ana@example.com',True))
+        reserva = ReservaRepository(self.session).crear(NuevaReserva(sala.id,alumno.id,date(2026,11,3),time(10),time(11),2,'activa'))
+        incidencia = IncidenciaRepository(self.session).crear(NuevaIncidenciaSala(sala.id,'Falta plumón',date(2026,11,3),False))
         self.session.close()
         self.session = Session(self.engine)
         for cls, entidad, campo, nuevo in [(SalaRepository,sala,'capacidad',8),(EstudianteRepository,alumno,'activo',False),(ReservaRepository,reserva,'estado','cancelada'),(IncidenciaRepository,incidencia,'resuelto',True)]:
@@ -59,9 +59,9 @@ class RepositoriosTests(unittest.TestCase):
     def test_error_de_fk_hace_rollback_y_permite_siguiente_operacion(self):
         repo = IncidenciaRepository(self.session)
         with self.assertRaises(ConflictoPersistenciaError):
-            repo.crear(IncidenciaSala(None,999,'Falta plumón',date(2026,11,3),False))
+            repo.crear(NuevaIncidenciaSala(999,'Falta plumón',date(2026,11,3),False))
         self.assertEqual(repo.listar(),[])
-        sala = SalaRepository(self.session).crear(Sala(None,'Sala Norte',6,'Piso uno',[]))
-        creada = repo.crear(IncidenciaSala(None,sala.id,'Falta plumón',date(2026,11,3),False))
+        sala = SalaRepository(self.session).crear(NuevaSala('Sala Norte',6,'Piso uno',[]))
+        creada = repo.crear(NuevaIncidenciaSala(sala.id,'Falta plumón',date(2026,11,3),False))
         with Session(self.engine) as otra:
             self.assertEqual(IncidenciaRepository(otra).obtener(creada.id),creada)
