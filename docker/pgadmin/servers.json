@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Reservas (PostgreSQL del compose)",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "reservas",
+      "Username": "reservas",
+      "SSLMode": "prefer"
+    }
+  }
+}

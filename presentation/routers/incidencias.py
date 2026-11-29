@@ -12,7 +12,7 @@ from presentation.schemas.dtos.incidencia_sala import (
 from application.services.incidencia_service import IncidenciaService
 from presentation.dependencies import get_incidencia_service
 from fastapi import Depends
-from domain.incidencia_sala import IncidenciaSala
+from domain.incidencia_sala import IncidenciaSala, NuevaIncidenciaSala
 from presentation.auth_dependencies import AccountDep, get_current_account, require_admin
 from application.services.autorizacion import exigir_estado_inicial_incidencia
 
@@ -49,7 +49,7 @@ def crear_incidencia(service: ServiceDep, datos: IncidenciaSalaCrear, cuenta: Ac
     El estado resuelto es falso por defecto.
     """
     exigir_estado_inicial_incidencia(cuenta, datos.resuelto)
-    return service.crear_incidencia(IncidenciaSala(id=None, **datos.model_dump()))
+    return service.crear_incidencia(NuevaIncidenciaSala(**datos.model_dump()))
 
 
 @router.get(

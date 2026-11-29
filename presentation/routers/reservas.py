@@ -14,7 +14,7 @@ from presentation.schemas.dtos.reserva import (
 from application.services.reserva_autorizada_service import ReservaAutorizadaService
 from presentation.auth_dependencies import get_authorized_reservation_service
 from fastapi import Depends
-from domain.reserva import Reserva
+from domain.reserva import Reserva, NuevaReserva
 from domain.consulta_reservas import ConsultaReservas, PaginaReservas
 
 ServiceDep = Annotated[ReservaAutorizadaService, Depends(get_authorized_reservation_service)]
@@ -53,7 +53,7 @@ def crear_reserva(service: ServiceDep, datos: ReservaCrear, response: Response) 
 
     Valida capacidad, horarios, superposiciones y el límite diario de activas.
     """
-    reserva = service.crear_reserva(Reserva(id=None, **datos.model_dump()))
+    reserva = service.crear_reserva(NuevaReserva(**datos.model_dump()))
     response.headers["Location"] = f"/reservas/{reserva.id}"
     return reserva
 
@@ -132,7 +132,7 @@ def actualizar_reserva(
     datos: ReservaActualizar,
 ) -> Reserva:
     """Reemplaza los campos y conserva el ID, aplicando las mismas reglas de creación."""
-    return service.actualizar_reserva(reserva_id, Reserva(id=reserva_id, **datos.model_dump()))
+    return service.actualizar_reserva(reserva_id, NuevaReserva(**datos.model_dump()))
 
 
 @router.delete(

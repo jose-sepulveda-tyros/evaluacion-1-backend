@@ -1,10 +1,10 @@
-from domain.sala import Sala
+from domain.sala import Sala, NuevaSala
 from infrastructure.models.sala_model import SalaModel
 
 
-def a_modelo(entidad: Sala) -> SalaModel:
+def a_modelo(entidad: NuevaSala) -> SalaModel:
+    """Convierte a modelo sin ID: lo genera la base de datos."""
     return SalaModel(
-        id=entidad.id,
         nombre=entidad.nombre,
         capacidad=entidad.capacidad,
         ubicacion=entidad.ubicacion,

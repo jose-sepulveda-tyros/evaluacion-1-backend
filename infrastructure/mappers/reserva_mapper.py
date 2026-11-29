@@ -1,10 +1,10 @@
-from domain.reserva import Reserva
+from domain.reserva import Reserva, NuevaReserva
 from infrastructure.models.reserva_model import ReservaModel
 
 
-def a_modelo(entidad: Reserva) -> ReservaModel:
+def a_modelo(entidad: NuevaReserva) -> ReservaModel:
+    """Convierte a modelo sin ID: lo genera la base de datos."""
     return ReservaModel(
-        id=entidad.id,
         sala_id=entidad.sala_id,
         estudiante_id=entidad.estudiante_id,
         fecha=entidad.fecha,
