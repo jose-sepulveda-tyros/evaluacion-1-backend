@@ -4,7 +4,7 @@ import unittest
 from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import Session
 
-from tests.test_database import _TEST_DB_CONFIG  # noqa: F401  (fija DB_* de prueba)
+from tests.unit.test_database import _TEST_DB_CONFIG  # noqa: F401  (fija DB_* de prueba)
 from infrastructure.database import Base
 from infrastructure.models import CuentaModel
 from infrastructure.repositories.cuenta_repository import CuentaRepository

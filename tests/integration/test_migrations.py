@@ -6,7 +6,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
-from tests.test_database import _TEST_DB_CONFIG
+from tests.unit.test_database import _TEST_DB_CONFIG
 from infrastructure.database import Base
 from infrastructure import models
 

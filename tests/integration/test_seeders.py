@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 from sqlalchemy import create_engine, event, select, func
 from sqlalchemy.orm import Session
-from tests.test_database import _TEST_DB_CONFIG
+from tests.unit.test_database import _TEST_DB_CONFIG
 from infrastructure.database import Base
 from infrastructure.models import SalaModel, EstudianteModel, ReservaModel, IncidenciaSalaModel
 from infrastructure.seeders.seed import sembrar
