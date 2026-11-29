@@ -52,6 +52,19 @@ docker compose exec api python -m infrastructure.seeders.run
 
 Carga 3 salas, 3 estudiantes, 5 reservas y 2 incidencias. Si la base ya tiene datos, omite la carga sin modificar nada.
 
+### Cuentas de demostración
+
+Crea un administrador (`admin.demo@example.com`) y una cuenta de estudiante (`camila.rojas@example.com`). Las contraseñas no se guardan en el repositorio: pásalas al ejecutar el comando (mínimo 12 caracteres); solo se almacena su hash.
+
+```bash
+docker compose exec \
+  -e SEED_ADMIN_PASSWORD='<contraseña de al menos 12 caracteres>' \
+  -e SEED_ESTUDIANTE_PASSWORD='<contraseña de al menos 12 caracteres>' \
+  api python -m infrastructure.seeders.run_cuentas
+```
+
+Se puede repetir sin duplicar cuentas y funciona aunque la base ya tenga datos. El estudiante de ejemplo debe existir (`python -m infrastructure.seeders.run`); si no, solo se crea el administrador.
+
 ## Datos y pruebas
 
 - Los datos **persisten** en el volumen `reservas_postgres_data`. `docker compose down` conserva los datos; `docker compose down -v` **los elimina**.

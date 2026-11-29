@@ -294,6 +294,19 @@ El comando carga 3 salas, 3 estudiantes, 5 reservas y 2 incidencias, con relacio
 
 Las pruebas HTTP de `pruebas.http` esperan una base vacía, por lo que no deben ejecutarse sobre la base de demostración después de sembrarla. `python tests_manual/verificar_postgres.py` prepara su propia base temporal aislada.
 
+### Cuentas de demostración (no interactivo)
+
+El comando `presentation.commands.crear_admin` crea el primer administrador de forma interactiva. Para preparar cuentas de prueba sin teclear contraseñas (demostración, pruebas E2E, entorno desplegado), `infrastructure.seeders.run_cuentas` crea un administrador (`admin.demo@example.com`) y una cuenta de estudiante (`camila.rojas@example.com`, vinculada al estudiante de ejemplo del mismo correo). **Las contraseñas no están en el repositorio**: se pasan al ejecutar el comando, con al menos 12 caracteres, y solo se guardan como hash Argon2id. No se imprimen ni se escriben en archivos.
+
+```bash
+docker compose exec \
+  -e SEED_ADMIN_PASSWORD='<contraseña de al menos 12 caracteres>' \
+  -e SEED_ESTUDIANTE_PASSWORD='<contraseña de al menos 12 caracteres>' \
+  api python -m infrastructure.seeders.run_cuentas
+```
+
+Es independiente de la carga de datos de negocio y repetible: crea solo las cuentas que faltan, no cambia las contraseñas de las existentes y funciona aunque las demás tablas ya tengan datos (por ejemplo, en el entorno desplegado). Si falta una variable o es demasiado corta, no crea nada. El estudiante de demostración se crea con `python -m infrastructure.seeders.run`; sin él, solo se crea el administrador. Las contraseñas de demostración se entregan al docente por el canal privado autorizado, nunca en capturas ni en Git.
+
 ### Contraseñas: primer avance de autenticación
 
 `infrastructure/security/passwords.py` contiene `Argon2PasswordHasher`, que genera
