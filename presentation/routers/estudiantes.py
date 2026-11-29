@@ -9,14 +9,20 @@ from application.services.estudiante_service import EstudianteService
 from presentation.dependencies import get_estudiante_service
 from fastapi import Depends
 from domain.estudiante import Estudiante
+from presentation.auth_dependencies import AccountDep, get_current_account, require_admin
+from application.services.autorizacion import exigir_estudiante_propio
 
 ServiceDep = Annotated[EstudianteService, Depends(get_estudiante_service)]
 
-router = APIRouter(prefix="/estudiantes", tags=["Estudiantes"])
+router = APIRouter(prefix="/estudiantes", tags=["Estudiantes"], dependencies=[Depends(get_current_account)], responses={
+    401: {"model": ErrorRespuesta, "description": "Falta una credencial válida"},
+    403: {"model": ErrorRespuesta, "description": "No tienes permiso sobre estos estudiantes"},
+})
 
 
 @router.post(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=EstudianteRespuesta,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un estudiante",
@@ -39,6 +45,7 @@ def crear_estudiante(service: ServiceDep, datos: EstudianteCrear, response: Resp
 
 @router.get(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=list[EstudianteRespuesta],
     summary="Listar estudiantes",
     openapi_extra=doc.ejemplos(
@@ -68,7 +75,9 @@ def listar_estudiantes(service: ServiceDep) -> list[Estudiante]:
 )
 def obtener_estudiante(
     service: ServiceDep,
+    cuenta: AccountDep,
     estudiante_id: Annotated[int, Path(gt=0, description="Identificador del estudiante")],
 ) -> Estudiante:
     """Consulta un estudiante por su identificador; devuelve 404 si no existe."""
+    exigir_estudiante_propio(cuenta, estudiante_id)
     return service.obtener_estudiante(estudiante_id)

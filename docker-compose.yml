@@ -8,9 +8,23 @@ services:
       DB_NAME: ${DB_NAME:-reservas}
       DB_USER: ${DB_USER:-reservas}
       DB_PASSWORD: ${DB_PASSWORD:?Copia .env.example a .env y configura DB_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Genera JWT_SECRET_KEY en .env siguiendo docs/autenticacion.md}
+      JWT_ISSUER: ${JWT_ISSUER:-reservas-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-reservas-api}
+      APP_ENV: ${APP_ENV:-production}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      AUTH_TRUSTED_ORIGINS: ${AUTH_TRUSTED_ORIGINS:?Configura el origen exacto de la API}
+      SMTP_HOST: ${SMTP_HOST_DOCKER:?Configura SMTP_HOST_DOCKER; mailpit solo para desarrollo}
+      SMTP_PORT: ${SMTP_PORT:?Configura SMTP_PORT para tu servicio de correo}
+      SMTP_FROM: ${SMTP_FROM:-reservas@example.com}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:?Configura SMTP_STARTTLS; debe ser true en producción}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -31,6 +45,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
     restart: unless-stopped
 
 volumes:
